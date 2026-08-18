@@ -1,0 +1,53 @@
+{
+    "name": "forgelab-me/ci4-trusted-publishing",
+    "description": "Let a CI workflow authenticate to your CodeIgniter 4 app with the identity token its runner mints, and get a short-lived Shield access token in exchange — no long-lived secret stored in the repository.",
+    "keywords": [
+        "codeigniter",
+        "codeigniter4",
+        "shield",
+        "oidc",
+        "trusted-publishing",
+        "github-actions",
+        "gitlab-ci",
+        "ci"
+    ],
+    "homepage": "https://github.com/forgelab-me/ci4-trusted-publishing",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Elie Bertret",
+            "homepage": "https://github.com/forgelab-me"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "ext-openssl": "*",
+        "firebase/php-jwt": "^6.10 || ^7.0"
+    },
+    "require-dev": {
+        "codeigniter4/framework": "^4.7",
+        "codeigniter4/shield": "^1.4",
+        "phpunit/phpunit": "^11.5"
+    },
+    "suggest": {
+        "codeigniter4/shield": "Required by ScopedTokens — minting, listing and purging the access tokens this package hands out."
+    },
+    "autoload": {
+        "psr-4": {
+            "Forgelabme\\TrustedPublishing\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\Support\\": "tests/_support/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
