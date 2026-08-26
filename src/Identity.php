@@ -19,6 +19,8 @@ final class Identity
      * @param string               $ownerId     numeric account or namespace id
      * @param string               $environment '' when the run declared none
      * @param string               $ref         refs/tags/v1.2.0, refs/heads/main, …
+     * @param string               $workflow    the pipeline definition that ran, ref stripped
+     *                                          off — '' when the provider does not name one
      * @param array<string, mixed> $claims      the verified token, verbatim
      */
     public function __construct(
@@ -27,6 +29,7 @@ final class Identity
         public readonly string $ownerId,
         public readonly string $environment = '',
         public readonly string $ref = '',
+        public readonly string $workflow = '',
         public readonly array $claims = [],
     ) {
     }

@@ -79,8 +79,8 @@ return $this->respond(['token' => $token->raw_token, 'expires_in' => 900, 'scope
 
 - **[Integrating it](docs/integration.md)** — the table, the endpoint, the
   workflow, the admin screen, and how to test your own integration. Start here.
-- **[Providers](docs/providers.md)** — how GitHub Actions is wired, and how to
-  add GitLab CI or anything else that issues OIDC tokens.
+- **[Providers](docs/providers.md)** — how GitHub Actions and GitLab CI are
+  wired, and how to add anything else that issues OIDC tokens.
 - **[Security](docs/security.md)** — what each check is for, and the mistakes
   this package exists to stop you making twice.
 

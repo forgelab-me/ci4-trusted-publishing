@@ -54,6 +54,7 @@ final class VerifierTest extends CIUnitTestCase
             'repository_owner_id' => '10387667',
             'environment'         => 'release',
             'ref'                 => 'refs/tags/v1.0.0',
+            'job_workflow_ref'    => 'forgelab-me/my-app/.github/workflows/release.yml@refs/tags/v1.0.0',
             'iat'                 => time() - 10,
             'exp'                 => time() + 300,
         ], $over));
@@ -69,6 +70,7 @@ final class VerifierTest extends CIUnitTestCase
         self::assertSame('10387667', $result->identity->ownerId);
         self::assertSame('release', $result->identity->environment);
         self::assertSame('refs/tags/v1.0.0', $result->identity->ref);
+        self::assertSame('forgelab-me/my-app/.github/workflows/release.yml', $result->identity->workflow);
         self::assertSame('repo:forgelab-me/my-app:ref:refs/tags/v1.0.0', $result->identity->claims['sub']);
     }
 

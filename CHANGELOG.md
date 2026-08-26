@@ -4,6 +4,22 @@ All notable changes to this package are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.1.0]
+
+### Added
+
+- **`Providers\GitlabCi`** — GitLab CI/CD, including self-hosted instances
+  (the instance URL is a constructor argument, since issuer and JWKS are
+  per-installation). `Config\TrustedPublishing::$providers` now accepts an
+  already-built instance alongside a class name, which is what a provider
+  taking a constructor argument requires.
+- **`Identity::$workflow`**, normalised from `job_workflow_ref` (GitHub) or
+  `ci_config_ref_uri` (GitLab) with the triggering ref stripped off, and a
+  matching `workflow` column in `PublisherMatcher`. Optional, like
+  `environment`: a row that sets it is refused by any other workflow file in
+  the same repository; a row that leaves it empty accepts any. See
+  [docs/security.md](docs/security.md#the-workflow).
+
 ## [1.0.0]
 
 ### Added

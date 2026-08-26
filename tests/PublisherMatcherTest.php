@@ -39,9 +39,14 @@ final class PublisherMatcherTest extends CIUnitTestCase
         ], $over);
     }
 
-    private function identity(string $repository = 'forgelab-me/my-app', string $ownerId = '10387667', string $environment = '', string $provider = 'github'): Identity
-    {
-        return new Identity($provider, $repository, $ownerId, $environment);
+    private function identity(
+        string $repository = 'forgelab-me/my-app',
+        string $ownerId = '10387667',
+        string $environment = '',
+        string $provider = 'github',
+        string $workflow = '',
+    ): Identity {
+        return new Identity($provider, $repository, $ownerId, $environment, workflow: $workflow);
     }
 
     public function testAMatchingWorkflowIsRecognised(): void
@@ -99,6 +104,27 @@ final class PublisherMatcherTest extends CIUnitTestCase
     {
         foreach (['', 'release', 'staging'] as $environment) {
             self::assertNotNull($this->matcher->match([$this->row()], $this->identity(environment: $environment)));
+        }
+    }
+
+    /**
+     * A configured workflow is a requirement, not a preference: it pins trust
+     * to the pipeline file that ran, not merely the repository and
+     * environment it ran in.
+     */
+    public function testAConfiguredWorkflowIsRequired(): void
+    {
+        $pinned = [$this->row(['workflow' => '.github/workflows/release.yml'])];
+
+        self::assertNull($this->matcher->match($pinned, $this->identity()), 'no workflow presented');
+        self::assertNull($this->matcher->match($pinned, $this->identity(workflow: '.github/workflows/other.yml')));
+        self::assertNotNull($this->matcher->match($pinned, $this->identity(workflow: '.github/workflows/release.yml')));
+    }
+
+    public function testARowWithNoWorkflowAcceptsAnyWorkflow(): void
+    {
+        foreach (['', '.github/workflows/a.yml', '.github/workflows/b.yml'] as $workflow) {
+            self::assertNotNull($this->matcher->match([$this->row()], $this->identity(workflow: $workflow)));
         }
     }
 

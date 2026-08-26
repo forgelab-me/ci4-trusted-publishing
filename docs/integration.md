@@ -87,6 +87,13 @@ class CreateTrustedPublishersTable extends Migration
             // between a push and a publish.
             'environment' => ['type' => 'VARCHAR', 'constraint' => 100, 'null' => true],
 
+            // Null accepts any workflow in the repository. Set it to the
+            // workflow's own path — 'owner/repo/.github/workflows/release.yml'
+            // — and only that file may mint against this row. See
+            // docs/security.md as to why this, unlike the owner id, needs
+            // updating if the file is ever renamed.
+            'workflow' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
+
             'last_used_at' => ['type' => 'DATETIME', 'null' => true],
             'created_at'   => ['type' => 'DATETIME'],
         ]);
@@ -104,8 +111,8 @@ class CreateTrustedPublishersTable extends Migration
 }
 ```
 
-`PublisherMatcher` expects `provider`, `repository`, `repository_owner_id` and
-`environment`. Different names are fine — pass a map:
+`PublisherMatcher` expects `provider`, `repository`, `repository_owner_id`,
+`environment` and `workflow`. Different names are fine — pass a map:
 
 ```php
 new PublisherMatcher(['repository_owner_id' => 'owner_id']);
@@ -391,6 +398,7 @@ Worth covering on your side, since none of it lives in the package:
 - [ ] The mint route carries **no** token filter
 - [ ] The scope names its subject
 - [ ] `purgeExpired()` is called when minting
+- [ ] Rows that publish pin `workflow`, not just `repository` and `environment`
 - [ ] The endpoint using the credential re-checks the scope with `tokenCan()`
 - [ ] Uploading and promoting are separate acts
 - [ ] The workflow requests your audience explicitly, and masks the minted token

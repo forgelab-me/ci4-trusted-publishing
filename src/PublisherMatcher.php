@@ -18,6 +18,7 @@ namespace Forgelabme\TrustedPublishing;
  *   repository            owner/name, compared case-insensitively
  *   repository_owner_id   the numeric id, compared exactly
  *   environment           null or '' to accept any; otherwise required
+ *   workflow              null or '' to accept any; otherwise required
  *
  * Column names can be remapped if your schema calls them something else.
  */
@@ -34,6 +35,7 @@ final class PublisherMatcher
             'repository'          => 'repository',
             'repository_owner_id' => 'repository_owner_id',
             'environment'         => 'environment',
+            'workflow'            => 'workflow',
         ], $columns);
     }
 
@@ -88,6 +90,14 @@ final class PublisherMatcher
         // A configured environment is a requirement, not a hint: it is what
         // lets a protected environment's approval stand between a push and a
         // publish.
-        return $environment === '' || hash_equals($environment, $identity->environment);
+        if ($environment !== '' && ! hash_equals($environment, $identity->environment)) {
+            return false;
+        }
+
+        $workflow = trim((string) ($row[$this->columns['workflow']] ?? ''));
+
+        // Same idea, pinned one level lower: not just which repository and
+        // environment, but which pipeline file is trusted to run in them.
+        return $workflow === '' || hash_equals($workflow, $identity->workflow);
     }
 }

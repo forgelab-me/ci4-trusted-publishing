@@ -25,11 +25,18 @@ whatever signed the token:
 | `ownerId` | `repository_owner_id`, numeric | the numeric namespace id |
 | `environment` | `environment`, empty when the job declared none | the deployment environment |
 | `ref` | `ref` | `ref` |
+| `workflow` | `job_workflow_ref`, with the `@ref` suffix stripped | `ci_config_ref_uri`, same stripping |
 | `claims` | the verified token, verbatim | idem |
 
-`claims` is kept so an application can pin something the normalised fields do
-not carry — a tag pattern, a workflow file, a runner id — without the package
-having to anticipate it.
+`workflow` names the pipeline definition that ran — not just the repository
+and environment, but the specific file — so a trusted publisher row can pin to
+`release.yml` and refuse a token minted by any other workflow in the same
+repository. It is optional: leave the column empty or unset on a row and any
+workflow satisfies it, same as `environment`.
+
+`claims` is kept so an application can pin something neither of the
+normalised fields carries — a tag pattern, a runner id, a custom claim a
+self-hosted forge adds — without the package having to anticipate it.
 
 ## GitHub Actions
 
@@ -40,60 +47,43 @@ Enabled by default.
 - The workflow needs `permissions: id-token: write`, and must request your
   audience explicitly.
 
-## Adding GitLab CI
-
-Not implemented yet — deliberately, since implementing it half-right is worse
-than not implementing it. What it takes:
-
-1. **Confirm the claim names and the issuer against GitLab's own documentation
-   for the version you run.** Self-hosted instances issue tokens under their
-   own hostname, so both the issuer and the JWKS URL are per-installation, not
-   constants. That alone means `GitlabCi` takes the instance URL as a
-   constructor argument where `GithubActions` takes nothing.
-
-2. Write the class:
+## GitLab CI
 
 ```php
-final class GitlabCi implements Provider
-{
-    public function __construct(private readonly string $instanceUrl = 'https://gitlab.com')
-    {
-    }
+use Forgelabme\TrustedPublishing\Providers\GitlabCi;
 
-    public function name(): string
-    {
-        return 'gitlab';
-    }
-
-    public function issuer(): string
-    {
-        return rtrim($this->instanceUrl, '/');
-    }
-
-    public function jwksUrl(): string
-    {
-        return $this->issuer() . '/oauth/discovery/keys';
-    }
-
-    public function identityFrom(array $claims): ?Identity
-    {
-        // Map GitLab's claims onto the same three fields, then return null when
-        // the ones that identify a repository are missing.
-    }
-}
+public array $providers = [
+    new GitlabCi(),                                    // gitlab.com
+    new GitlabCi('https://gitlab.example.com'),        // a self-hosted instance
+];
 ```
 
-3. Add it to `$providers` in your config. Rows in your table already carry a
-   `provider` column, and `PublisherMatcher` compares it, so a GitLab run
-   cannot satisfy a row that trusts a GitHub repository. Rows written before
-   the column meant anything are treated as matching any provider — they could
-   only ever have meant the one provider that existed then.
+- Issuer and keys are per-installation: `{instance}` and
+  `{instance}/oauth/discovery/keys`. That is why `GitlabCi` takes the instance
+  URL as a constructor argument where `GithubActions` takes nothing.
+- The job requests its token by declaring
+  `id_tokens: MY_TOKEN: {aud: https://updates.example.com}` in
+  `.gitlab-ci.yml`, then reads it from the variable named there — there is no
+  equivalent of GitHub's `$ACTIONS_ID_TOKEN_REQUEST_URL` dance.
+- The identity is pinned on `namespace_id`, the numeric id of the top-level
+  group or user namespace, for the same reason `GithubActions` pins on
+  `repository_owner_id`: see [security.md](security.md).
 
-4. Two things to get right, both of which the tests here already cover for
-   GitHub and should be repeated:
-   - the audience must be one **you** required, not GitLab's default;
-   - the identifier pinned on must be numeric and not the path, for the reason
-     in [security.md](security.md).
+Rows in your table already carry a `provider` column, and `PublisherMatcher`
+compares it, so a GitLab run cannot satisfy a row that trusts a GitHub
+repository. Rows written before the column meant anything are treated as
+matching any provider — they could only ever have meant the one provider that
+existed then.
+
+## Adding another provider
+
+Any issuer publishing a JWKS works the same way — another forge, an internal
+runner, a partner's CI. Two things to get right, both of which the tests here
+already cover for GitHub and GitLab and should be repeated:
+
+- the audience must be one **you** required, not the provider's default;
+- the identifier pinned on must be numeric and not the path, for the reason in
+  [security.md](security.md).
 
 ## Anything else
 

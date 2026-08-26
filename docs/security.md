@@ -50,6 +50,19 @@ your signing key.
 Pair it with a deployment restriction on tags, or the protection only applies
 to whoever remembers to use it.
 
+## The workflow
+
+An `environment` narrows *where* a run is allowed to come from; `workflow`
+narrows *what code* is allowed to run there. Without it, trusting a repository
+and an environment trusts every workflow file in that repository that can
+target it — including one added later, by a contributor with write access but
+no business minting a publish credential.
+
+Pinning it is optional and, unlike the owner id, not free: a workflow's path
+changes when the file is renamed or moved, so a row pinning one has to be
+updated alongside it. Pin it on anything that publishes, skip it on anything
+that only builds or tests.
+
 ## Short lives, and what that is worth
 
 Minted tokens are meant to last minutes. A pipeline log, a cached artefact or a

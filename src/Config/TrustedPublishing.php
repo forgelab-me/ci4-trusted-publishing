@@ -33,7 +33,12 @@ class TrustedPublishing extends BaseConfig
      * The CI systems this app is willing to verify. Removing one stops every
      * token it signed from being accepted, immediately.
      *
-     * @var list<class-string<Provider>>
+     * A provider with no constructor argument can be named by class, the way
+     * `GithubActions` is below. One that takes an argument — `GitlabCi`, for a
+     * self-hosted instance — is listed as an already-built instance instead:
+     * `new GitlabCi('https://gitlab.example.com')`.
+     *
+     * @var list<Provider|class-string<Provider>>
      */
     public array $providers = [
         GithubActions::class,
@@ -47,13 +52,13 @@ class TrustedPublishing extends BaseConfig
     /** @return list<string> */
     public function providerNames(): array
     {
-        return array_map(static fn (string $class): string => (new $class())->name(), $this->providers);
+        return array_map(static fn (Provider|string $entry): string => self::resolve($entry)->name(), $this->providers);
     }
 
     public function provider(string $name): ?Provider
     {
-        foreach ($this->providers as $class) {
-            $provider = new $class();
+        foreach ($this->providers as $entry) {
+            $provider = self::resolve($entry);
 
             if ($provider->name() === $name) {
                 return $provider;
@@ -61,6 +66,12 @@ class TrustedPublishing extends BaseConfig
         }
 
         return null;
+    }
+
+    /** @param Provider|class-string<Provider> $entry */
+    private static function resolve(Provider|string $entry): Provider
+    {
+        return is_string($entry) ? new $entry() : $entry;
     }
 
     /**

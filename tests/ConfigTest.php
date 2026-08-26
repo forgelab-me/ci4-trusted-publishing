@@ -8,6 +8,7 @@ use CodeIgniter\Test\CIUnitTestCase;
 use Forgelabme\TrustedPublishing\Config\TrustedPublishing;
 use Forgelabme\TrustedPublishing\Jwks\CachedJwks;
 use Forgelabme\TrustedPublishing\Providers\GithubActions;
+use Forgelabme\TrustedPublishing\Providers\GitlabCi;
 use Tests\Support\SigningKey;
 
 /**
@@ -39,6 +40,23 @@ final class ConfigTest extends CIUnitTestCase
         self::assertInstanceOf(GithubActions::class, $config->provider('github'));
         self::assertNull($config->provider('gitlab'), 'a provider that is not listed must not be usable');
         self::assertNull($config->verifier('gitlab'));
+    }
+
+    /**
+     * A provider that takes a constructor argument — a self-hosted GitLab
+     * instance — is listed as an already-built instance, not a class name,
+     * since `new $class()` could never pass it one.
+     */
+    public function testAProviderListedAsAnInstanceIsResolvedAsIs(): void
+    {
+        $config            = new TrustedPublishing();
+        $config->providers = [GithubActions::class, new GitlabCi('https://gitlab.example.com')];
+
+        self::assertSame(['github', 'gitlab'], $config->providerNames());
+
+        $gitlab = $config->provider('gitlab');
+        self::assertInstanceOf(GitlabCi::class, $gitlab);
+        self::assertSame('https://gitlab.example.com', $gitlab->issuer());
     }
 
     /**
