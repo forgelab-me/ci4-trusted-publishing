@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Forgelabme\TrustedPublishing\Providers;
 
 use Forgelabme\TrustedPublishing\Identity;
+use InvalidArgumentException;
 
 /**
  * GitLab CI/CD.
@@ -18,25 +19,49 @@ use Forgelabme\TrustedPublishing\Identity;
  * is the one thing this provider takes as a constructor argument, where
  * `GithubActions` takes nothing.
  *
- * The identity is pinned on `namespace_id`, the numeric id of the top-level
- * group or user namespace, and not on `project_path`: a group or project can
- * be renamed, or a path released and claimed by somebody else, while the id
- * is never reassigned.
+ * The identity is pinned on `namespace_id`, the numeric id of the project's
+ * own namespace (its group or subgroup, or the user), and not on
+ * `project_path`: a group or project can be renamed, or a path released and
+ * claimed by somebody else, while the id is never reassigned. Because it is
+ * the immediate namespace, moving a project to another group changes it.
+ *
+ * Each instance is its own provider: `name()` carries the host for anything
+ * but gitlab.com, so two instances can be enabled side by side and a stored
+ * row says which of them it trusts.
  */
 final class GitlabCi implements Provider
 {
-    public function __construct(private readonly string $instanceUrl = 'https://gitlab.com')
+    private readonly string $instanceUrl;
+
+    /** @throws InvalidArgumentException when the URL is not an https URL with a host */
+    public function __construct(string $instanceUrl = 'https://gitlab.com')
     {
+        $url = rtrim(trim($instanceUrl), '/');
+
+        // The keys are fetched from this URL: over plain http, anyone on the
+        // path could swap them and forge any GitLab identity.
+        if (! str_starts_with(strtolower($url), 'https://') || ! is_string(parse_url($url, PHP_URL_HOST))) {
+            throw new InvalidArgumentException(sprintf('GitLab instance URL must be an https URL, got "%s".', $instanceUrl));
+        }
+
+        $this->instanceUrl = $url;
     }
 
     public function name(): string
     {
-        return 'gitlab';
+        $host = strtolower((string) parse_url($this->instanceUrl, PHP_URL_HOST));
+        $port = parse_url($this->instanceUrl, PHP_URL_PORT);
+
+        if ($host === 'gitlab.com' && $port === null) {
+            return 'gitlab';
+        }
+
+        return 'gitlab:' . $host . ($port !== null ? ':' . $port : '');
     }
 
     public function issuer(): string
     {
-        return rtrim($this->instanceUrl, '/');
+        return $this->instanceUrl;
     }
 
     public function jwksUrl(): string
@@ -71,17 +96,13 @@ final class GitlabCi implements Provider
      * ref half is dropped for the same reason `GithubActions` drops it from
      * `job_workflow_ref`: which file ran is worth pinning, which branch
      * triggered it is not — `Identity::$ref` already carries that separately.
+     * The cut is at the last `@`, as there.
      */
     private static function workflowFrom(array $claims): string
     {
         $configRef = trim((string) ($claims['ci_config_ref_uri'] ?? ''));
+        $at        = strrpos($configRef, '@');
 
-        if ($configRef === '') {
-            return '';
-        }
-
-        $stripped = strstr($configRef, '@', true);
-
-        return $stripped === false ? $configRef : $stripped;
+        return $at === false ? $configRef : substr($configRef, 0, $at);
     }
 }

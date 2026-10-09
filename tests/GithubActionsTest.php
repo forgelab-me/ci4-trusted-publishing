@@ -55,6 +55,19 @@ final class GithubActionsTest extends CIUnitTestCase
         self::assertSame('forgelab-me/my-app/.github/workflows/release.yml', $onMain->workflow);
     }
 
+    /** A file named `release.yml@x.yml` must not pass for `release.yml`. */
+    public function testAnAtSignInTheFileNameDoesNotTruncateThePin(): void
+    {
+        $identity = (new GithubActions())->identityFrom([
+            'repository'          => 'forgelab-me/my-app',
+            'repository_owner_id' => '10387667',
+            'job_workflow_ref'    => 'forgelab-me/my-app/.github/workflows/release.yml@x.yml@refs/heads/main',
+        ]);
+
+        self::assertSame('forgelab-me/my-app/.github/workflows/release.yml@x.yml', $identity->workflow);
+        self::assertNotSame('forgelab-me/my-app/.github/workflows/release.yml', $identity->workflow);
+    }
+
     public function testAWorkflowRefWithoutAnAtSuffixIsKeptAsIs(): void
     {
         $identity = (new GithubActions())->identityFrom([

@@ -53,15 +53,32 @@ to whoever remembers to use it.
 ## The workflow
 
 An `environment` narrows *where* a run is allowed to come from; `workflow`
-narrows *what code* is allowed to run there. Without it, trusting a repository
+narrows *which file* is allowed to run there. Without it, trusting a repository
 and an environment trusts every workflow file in that repository that can
 target it — including one added later, by a contributor with write access but
 no business minting a publish credential.
 
+What it does **not** do is vouch for that file's contents. The ref is stripped
+from the pin on purpose, so anyone who can push a branch editing `release.yml`
+still matches it. On its own it is a convenience; it becomes a control when
+paired with a protected environment (so the edited file cannot reach the
+secrets without approval) and rules that restrict who may change the file. On
+GitLab, where a project has one top-level pipeline file, it adds little more
+than a guard against a renamed config.
+
 Pinning it is optional and, unlike the owner id, not free: a workflow's path
 changes when the file is renamed or moved, so a row pinning one has to be
-updated alongside it. Pin it on anything that publishes, skip it on anything
-that only builds or tests.
+updated alongside it. The cut between file and ref is at the last `@`, so a
+file named `release.yml@x.yml` cannot pass for `release.yml`.
+
+## Rows with no provider
+
+A row with an empty `provider` is taken to mean GitHub (configurable through
+`legacyProvider`), never "any". It once matched everything, which was harmless
+while only one provider existed; with a second, whoever controls it — notably
+a self-hosted instance and its signing keys — could mint a numeric owner id and
+repository name that satisfy every old row. Fill the column in when you add a
+provider.
 
 ## Short lives, and what that is worth
 

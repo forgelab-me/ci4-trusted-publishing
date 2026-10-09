@@ -56,6 +56,9 @@ final class CachedJwks implements JwksSource
         $raw = @file_get_contents($url, false, stream_context_create(['http' => [
             'method'  => 'GET',
             'timeout' => $this->timeout,
+            // The keys come from exactly the URL the provider names; a
+            // redirect elsewhere is a refusal, not something to follow.
+            'follow_location' => 0,
             'header'  => "Accept: application/json\r\nUser-Agent: ci4-trusted-publishing\r\n",
         ]]));
 

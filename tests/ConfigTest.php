@@ -9,6 +9,7 @@ use Forgelabme\TrustedPublishing\Config\TrustedPublishing;
 use Forgelabme\TrustedPublishing\Jwks\CachedJwks;
 use Forgelabme\TrustedPublishing\Providers\GithubActions;
 use Forgelabme\TrustedPublishing\Providers\GitlabCi;
+use LogicException;
 use Tests\Support\SigningKey;
 
 /**
@@ -52,11 +53,29 @@ final class ConfigTest extends CIUnitTestCase
         $config            = new TrustedPublishing();
         $config->providers = [GithubActions::class, new GitlabCi('https://gitlab.example.com')];
 
-        self::assertSame(['github', 'gitlab'], $config->providerNames());
+        self::assertSame(['github', 'gitlab:gitlab.example.com'], $config->providerNames());
 
-        $gitlab = $config->provider('gitlab');
+        $gitlab = $config->provider('gitlab:gitlab.example.com');
         self::assertInstanceOf(GitlabCi::class, $gitlab);
         self::assertSame('https://gitlab.example.com', $gitlab->issuer());
+    }
+
+    public function testGitlabDotComAndASelfHostedInstanceCanBothBeEnabled(): void
+    {
+        $config            = new TrustedPublishing();
+        $config->providers = [new GitlabCi(), new GitlabCi('https://gitlab.example.com')];
+
+        self::assertSame('https://gitlab.com', $config->provider('gitlab')->issuer());
+        self::assertSame('https://gitlab.example.com', $config->provider('gitlab:gitlab.example.com')->issuer());
+    }
+
+    public function testTwoProvidersWithTheSameNameAreAConfigurationError(): void
+    {
+        $config            = new TrustedPublishing();
+        $config->providers = [GithubActions::class, new GithubActions()];
+
+        $this->expectException(LogicException::class);
+        $config->providerNames();
     }
 
     /**

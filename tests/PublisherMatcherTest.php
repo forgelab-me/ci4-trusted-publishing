@@ -134,10 +134,23 @@ final class PublisherMatcherTest extends CIUnitTestCase
         self::assertNull($this->matcher->match([$this->row()], $this->identity(provider: 'gitlab')));
     }
 
-    /** Rows written before a second provider existed can only have meant the first. */
-    public function testARowWithoutAProviderMatchesAnything(): void
+    /** Rows written before a second provider existed can only have meant the first — not "any". */
+    public function testARowWithoutAProviderMeansTheLegacyProviderOnly(): void
     {
-        self::assertNotNull($this->matcher->match([$this->row(['provider' => null])], $this->identity(provider: 'gitlab')));
+        $legacy = [$this->row(['provider' => null])];
+
+        self::assertNotNull($this->matcher->match($legacy, $this->identity(provider: 'github')));
+        self::assertNull($this->matcher->match($legacy, $this->identity(provider: 'gitlab')));
+        self::assertNull($this->matcher->match($legacy, $this->identity(provider: 'gitlab:gitlab.example.com')));
+    }
+
+    public function testTheLegacyProviderCanBeChanged(): void
+    {
+        $matcher = new PublisherMatcher(legacyProvider: 'gitlab');
+        $legacy  = [$this->row(['provider' => ''])];
+
+        self::assertNotNull($matcher->match($legacy, $this->identity(provider: 'gitlab')));
+        self::assertNull($matcher->match($legacy, $this->identity(provider: 'github')));
     }
 
     public function testAnIdentityWithoutARepositoryNeverMatches(): void

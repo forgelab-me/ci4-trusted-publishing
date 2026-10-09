@@ -73,7 +73,8 @@ class CreateTrustedPublishersTable extends Migration
             // so deleting it must revoke what it granted.
             'user_id'    => ['type' => 'INT', 'constraint' => 11, 'unsigned' => true],
 
-            'provider'   => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'github'],
+            // 'github', 'gitlab', or 'gitlab:host' for a self-hosted instance.
+            'provider'   => ['type' => 'VARCHAR', 'constraint' => 100, 'default' => 'github'],
 
             // owner/name for GitHub, namespace/path for GitLab.
             'repository' => ['type' => 'VARCHAR', 'constraint' => 255],

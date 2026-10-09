@@ -14,7 +14,7 @@ namespace Forgelabme\TrustedPublishing;
  *
  * Each candidate is a row carrying at least:
  *
- *   provider              'github', 'gitlab', … — optional, checked when present
+ *   provider              'github', 'gitlab', … — empty means $legacyProvider ('github'), not "any"
  *   repository            owner/name, compared case-insensitively
  *   repository_owner_id   the numeric id, compared exactly
  *   environment           null or '' to accept any; otherwise required
@@ -27,8 +27,11 @@ final class PublisherMatcher
     /** @var array<string, string> */
     private array $columns;
 
-    /** @param array<string, string> $columns overrides, e.g. ['repository_owner_id' => 'owner_id'] */
-    public function __construct(array $columns = [])
+    /**
+     * @param array<string, string> $columns        overrides, e.g. ['repository_owner_id' => 'owner_id']
+     * @param string                $legacyProvider what a row that names no provider is taken to mean
+     */
+    public function __construct(array $columns = [], private readonly string $legacyProvider = 'github')
     {
         $this->columns = array_merge([
             'provider'            => 'provider',
@@ -67,8 +70,15 @@ final class PublisherMatcher
         $provider = trim((string) ($row[$this->columns['provider']] ?? ''));
 
         // A row that names no provider predates multi-provider support; it can
-        // only have meant the one the application supported at the time.
-        if ($provider !== '' && ! hash_equals($provider, $identity->provider)) {
+        // only have meant the one the application supported at the time. It is
+        // not a wildcard: with a second provider enabled, an empty column that
+        // matched anything would let that provider satisfy rows written for the
+        // first.
+        if ($provider === '') {
+            $provider = $this->legacyProvider;
+        }
+
+        if (! hash_equals($provider, $identity->provider)) {
             return false;
         }
 

@@ -9,6 +9,7 @@ use Forgelabme\TrustedPublishing\Jwks\CachedJwks;
 use Forgelabme\TrustedPublishing\Providers\GithubActions;
 use Forgelabme\TrustedPublishing\Providers\Provider;
 use Forgelabme\TrustedPublishing\Verifier;
+use LogicException;
 
 /**
  * Copy this file to app/Config/TrustedPublishing.php, keep the namespace as
@@ -35,8 +36,10 @@ class TrustedPublishing extends BaseConfig
      *
      * A provider with no constructor argument can be named by class, the way
      * `GithubActions` is below. One that takes an argument — `GitlabCi`, for a
-     * self-hosted instance — is listed as an already-built instance instead:
-     * `new GitlabCi('https://gitlab.example.com')`.
+     * self-hosted instance — is listed as an already-built instance instead,
+     * assigned in your config's constructor since PHP does not allow `new` in
+     * a property default: `new GitlabCi('https://gitlab.example.com')`.
+     * Every entry must have a distinct `name()`.
      *
      * @var list<Provider|class-string<Provider>>
      */
@@ -52,26 +55,38 @@ class TrustedPublishing extends BaseConfig
     /** @return list<string> */
     public function providerNames(): array
     {
-        return array_map(static fn (Provider|string $entry): string => self::resolve($entry)->name(), $this->providers);
+        return array_keys($this->resolved());
     }
 
     public function provider(string $name): ?Provider
     {
-        foreach ($this->providers as $entry) {
-            $provider = self::resolve($entry);
-
-            if ($provider->name() === $name) {
-                return $provider;
-            }
-        }
-
-        return null;
+        return $this->resolved()[$name] ?? null;
     }
 
-    /** @param Provider|class-string<Provider> $entry */
-    private static function resolve(Provider|string $entry): Provider
+    /**
+     * Providers by name. Two entries sharing a name would make the second
+     * unreachable and leave a stored row ambiguous about which it trusts, so
+     * that is a configuration error rather than something to resolve quietly.
+     *
+     * @return array<string, Provider>
+     *
+     * @throws LogicException
+     */
+    private function resolved(): array
     {
-        return is_string($entry) ? new $entry() : $entry;
+        $byName = [];
+
+        foreach ($this->providers as $entry) {
+            $provider = is_string($entry) ? new $entry() : $entry;
+
+            if (isset($byName[$provider->name()])) {
+                throw new LogicException(sprintf('Two trusted-publishing providers are both named "%s".', $provider->name()));
+            }
+
+            $byName[$provider->name()] = $provider;
+        }
+
+        return $byName;
     }
 
     /**

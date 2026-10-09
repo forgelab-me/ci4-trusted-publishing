@@ -49,31 +49,58 @@ Enabled by default.
 
 ## GitLab CI
 
+PHP does not allow `new` in a property default, so an instance goes in your
+config's constructor:
+
 ```php
+use Forgelabme\TrustedPublishing\Providers\GithubActions;
 use Forgelabme\TrustedPublishing\Providers\GitlabCi;
 
-public array $providers = [
-    new GitlabCi(),                                    // gitlab.com
-    new GitlabCi('https://gitlab.example.com'),        // a self-hosted instance
-];
+public function __construct()
+{
+    parent::__construct();
+
+    $this->providers = [
+        GithubActions::class,
+        new GitlabCi(),                              // gitlab.com  → 'gitlab'
+        new GitlabCi('https://gitlab.example.com'),  // self-hosted → 'gitlab:gitlab.example.com'
+    ];
+}
 ```
 
 - Issuer and keys are per-installation: `{instance}` and
   `{instance}/oauth/discovery/keys`. That is why `GitlabCi` takes the instance
-  URL as a constructor argument where `GithubActions` takes nothing.
+  URL as a constructor argument where `GithubActions` takes nothing. The URL
+  must be `https://` — the keys are fetched from it — and anything else throws.
+- Each instance is its own provider. `name()` is `gitlab` for gitlab.com and
+  `gitlab:{host}` for any other, and that is what goes in a row's `provider`
+  column, so a row says which instance it trusts. Two entries with the same
+  name are a configuration error.
 - The job requests its token by declaring
   `id_tokens: MY_TOKEN: {aud: https://updates.example.com}` in
   `.gitlab-ci.yml`, then reads it from the variable named there — there is no
   equivalent of GitHub's `$ACTIONS_ID_TOKEN_REQUEST_URL` dance.
-- The identity is pinned on `namespace_id`, the numeric id of the top-level
-  group or user namespace, for the same reason `GithubActions` pins on
-  `repository_owner_id`: see [security.md](security.md).
+- The identity is pinned on `namespace_id`, the numeric id of the project's
+  own namespace (its group or subgroup, or the user), for the same reason
+  `GithubActions` pins on `repository_owner_id`: see
+  [security.md](security.md). It is the *immediate* namespace, so moving a
+  project to another group changes it and the row must be updated.
+- `workflow` is `ci_config_ref_uri` without its `@ref`, and that value
+  **includes the host**: `gitlab.com/group/project//.gitlab-ci.yml`, not
+  `.gitlab-ci.yml`. Copy it from a real token's claims.
+- Protected environments are a paid GitLab feature. Without one, anybody who
+  can push can declare `environment: production` in their own
+  `.gitlab-ci.yml`, so on GitLab an `environment` pin only means something if
+  that environment is protected. `claims['environment_protected']` carries
+  whether it was.
 
 Rows in your table already carry a `provider` column, and `PublisherMatcher`
 compares it, so a GitLab run cannot satisfy a row that trusts a GitHub
-repository. Rows written before the column meant anything are treated as
-matching any provider — they could only ever have meant the one provider that
-existed then.
+repository. A row whose column is empty is taken to mean GitHub — it could only
+ever have meant the one provider that existed then — and **not** "any": with a
+second provider enabled, a wildcard would let it satisfy rows written for the
+first. Pass `new PublisherMatcher(legacyProvider: '…')` if your first provider
+was a different one, or fill the column in.
 
 ## Adding another provider
 

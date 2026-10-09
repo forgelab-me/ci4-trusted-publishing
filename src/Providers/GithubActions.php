@@ -62,17 +62,16 @@ final class GithubActions implements Provider
      * is dropped: which workflow *file* ran is the thing worth pinning, not
      * which branch happened to trigger it, and `Identity::$ref` already
      * carries that separately.
+     *
+     * The cut is at the *last* `@`: a file may be named `release.yml@x.yml`,
+     * and cutting at the first would let it pass for `release.yml`. A ref that
+     * itself contains `@` then fails to match, which is the safe direction.
      */
     private static function workflowFrom(array $claims): string
     {
         $workflowRef = trim((string) ($claims['job_workflow_ref'] ?? ''));
+        $at          = strrpos($workflowRef, '@');
 
-        if ($workflowRef === '') {
-            return '';
-        }
-
-        $stripped = strstr($workflowRef, '@', true);
-
-        return $stripped === false ? $workflowRef : $stripped;
+        return $at === false ? $workflowRef : substr($workflowRef, 0, $at);
     }
 }

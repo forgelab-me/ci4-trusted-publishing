@@ -4,6 +4,25 @@ All notable changes to this package are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.2.0]
+
+### Changed
+
+- **A trusted-publisher row with an empty `provider` now means GitHub, not any
+  provider.** Configurable with `new PublisherMatcher(legacyProvider: '…')`.
+  Once a second provider exists, the wildcard let it satisfy rows written for
+  the first.
+- `GitlabCi` instances are told apart by name — `gitlab` for gitlab.com,
+  `gitlab:{host}` otherwise — and the constructor throws unless the URL is
+  `https://`. `Config\TrustedPublishing` throws on two providers with the same
+  name. The migration's `provider` column in the docs is widened to 100.
+- `CachedJwks` no longer follows redirects when fetching keys.
+
+### Fixed
+
+- A workflow file name containing `@` (`release.yml@x.yml`) could pass for the
+  shorter name once the ref was stripped; the cut is now at the last `@`.
+
 ## [1.1.0]
 
 ### Added
