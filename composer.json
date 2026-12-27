@@ -27,7 +27,7 @@
     "require-dev": {
         "codeigniter4/framework": "^4.7",
         "codeigniter4/shield": "^1.4",
-        "phpunit/phpunit": "^11.5"
+        "phpunit/phpunit": "^13.0"
     },
     "suggest": {
         "codeigniter4/shield": "Required by ScopedTokens — minting, listing and purging the access tokens this package hands out."
